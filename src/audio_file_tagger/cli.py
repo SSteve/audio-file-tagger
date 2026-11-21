@@ -29,7 +29,9 @@ class PlannedFile:
     path: Path
     values: dict[str, str]  # tag name → value, including Title
     track: tuple[int, int] | None
-    year_from_title: bool  # True if Year came from the title
+    # True if --year-from-title found no year in the title and the header
+    # Year was used instead. The dry run marks these rows "(header)".
+    year_fallback: bool = False
 
 
 @dataclass
@@ -145,7 +147,7 @@ def build_plan(
                 path=path,
                 values=values,
                 track=(number, total) if track_numbers else None,
-                year_from_title=bool(found),
+                year_fallback=year_from_title and not found and bool(header_year),
             )
         )
     return plan
@@ -167,7 +169,7 @@ def print_plan(plan: Plan, out: TextIO) -> None:
             f"{f.track[0]}/{f.track[1]}" if f.track else "-",
             f.path.name,
             f.values["Title"],
-            f.values.get("Year", "-") + (" (title)" if f.year_from_title else ""),
+            f.values.get("Year", "-") + (" (header)" if f.year_fallback else ""),
         )
         for f in plan.files
     ]

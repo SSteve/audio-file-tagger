@@ -192,9 +192,33 @@ def test_dry_run_changes_nothing_and_prints_table(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "Artist:  Grateful Dead" in out
     assert f"Artwork: {tmp_path / 'cover.png'}" in out
-    assert "1/2  01.mp3  Scarlet Begonias 5/8/77  1977 (title)" in out
-    assert "2/2  02.m4a  Morning Dew" in out
+    lines = out.splitlines()
+    assert "1/2  01.mp3  Scarlet Begonias 5/8/77  1977" in lines
+    assert "2/2  02.m4a  Morning Dew              -" in lines
     assert "Dry run: no files were changed." in out
+
+
+def table_rows(out: str) -> list[str]:
+    lines = out.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("---")) + 1
+    return [line for line in lines[start:] if line and not line.startswith("Dry run")]
+
+
+def test_dry_run_marks_only_header_year_fallback(tmp_path, capsys):
+    make_folder(tmp_path, "01.mp3", "02.mp3")
+    tagfile = write_tagfile(tmp_path / "tags.txt", "Year: 1990\n\nScarlet Begonias 5/8/77\nMorning Dew\n")
+    assert main([str(tagfile), "--dry-run", "--year-from-title"]) == 0
+    rows = table_rows(capsys.readouterr().out)
+    assert rows[0].endswith("  1977")
+    assert rows[1].endswith("  1990 (header)")
+
+
+def test_dry_run_header_year_unmarked_without_flag(tmp_path, capsys):
+    make_folder(tmp_path, "01.mp3")
+    tagfile = write_tagfile(tmp_path / "tags.txt", "Year: 1990\n\nScarlet Begonias 5/8/77\n")
+    assert main([str(tagfile), "--dry-run"]) == 0
+    (row,) = table_rows(capsys.readouterr().out)
+    assert row.endswith("  1990")
 
 
 # --- validation errors: nothing is written ---
