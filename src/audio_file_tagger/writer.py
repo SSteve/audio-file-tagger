@@ -1,0 +1,200 @@
+"""Write tags to MP3 (ID3) and AAC-in-MP4 (.m4a/.mp4) files with mutagen.
+
+Only the fields passed in are changed; every other existing tag is kept.
+"""
+
+from collections.abc import Mapping
+from enum import Enum
+from pathlib import Path
+
+import mutagen
+from mutagen.aac import AAC
+from mutagen.id3 import (
+    APIC,
+    COMM,
+    ID3,
+    TALB,
+    TCOM,
+    TCON,
+    TDRC,
+    TIT2,
+    TPE1,
+    TPE2,
+    TPOS,
+    TRCK,
+    ID3NoHeaderError,
+    PictureType,
+)
+from mutagen.mp3 import MP3
+from mutagen.mp4 import MP4, MP4Cover
+
+from audio_file_tagger.artwork import Artwork
+
+# Tag names (as produced by tagfile.SUPPORTED_KEYS, plus Title) → ID3 frame class.
+_ID3_TEXT_FRAMES = {
+    "Title": TIT2,
+    "Artist": TPE1,
+    "Album": TALB,
+    "Album Artist": TPE2,
+    "Genre": TCON,
+    "Year": TDRC,
+    "Composer": TCOM,
+}
+
+# Tag names → MP4 atom.
+_MP4_TEXT_ATOMS = {
+    "Title": "\xa9nam",
+    "Artist": "\xa9ART",
+    "Album": "\xa9alb",
+    "Album Artist": "aART",
+    "Genre": "\xa9gen",
+    "Year": "\xa9day",
+    "Composer": "\xa9wrt",
+    "Comment": "\xa9cmt",
+}
+
+WRITABLE_KEYS = frozenset(_MP4_TEXT_ATOMS) | {"Disc"}
+
+_UTF8 = 3  # ID3 text encoding; mutagen converts to UTF-16 when saving as v2.3
+
+
+class AudioFormat(Enum):
+    MP3 = "mp3"
+    MP4 = "mp4"
+
+
+class TagWriteError(Exception):
+    """A file couldn't be read or its tags couldn't be saved."""
+
+
+class UnsupportedFormatError(TagWriteError):
+    """The file isn't an MP3 or an MP4 container (e.g. a raw ADTS .aac file)."""
+
+
+def detect_format(path: str | Path) -> AudioFormat:
+    """Identify the file from its contents. Raises ``UnsupportedFormatError``."""
+    path = Path(path)
+    try:
+        audio = mutagen.File(path)
+    except mutagen.MutagenError as e:
+        raise TagWriteError(f"{path}: can't read file ({e})") from e
+
+    if isinstance(audio, MP3):
+        return AudioFormat.MP3
+    if isinstance(audio, MP4):
+        return AudioFormat.MP4
+    if isinstance(audio, AAC):
+        raise UnsupportedFormatError(
+            f"{path}: raw AAC (ADTS) files can't hold tags; convert to .m4a first"
+        )
+    if audio is None:
+        raise UnsupportedFormatError(f"{path}: not a recognized audio file")
+    raise UnsupportedFormatError(f"{path}: unsupported format ({type(audio).__name__})")
+
+
+def write_tags(
+    path: str | Path,
+    values: Mapping[str, str],
+    *,
+    track: tuple[int, int] | None = None,
+    artwork: Artwork | None = None,
+) -> None:
+    """Write ``values`` (tag name → text) to the file at ``path``.
+
+    ``values`` keys must be in ``WRITABLE_KEYS``; ``Disc`` is ``"n"`` or
+    ``"n/total"``. ``track`` is ``(number, total)``. ``artwork`` replaces any
+    existing front cover; when ``None``, existing artwork is left alone.
+    """
+    unknown = set(values) - WRITABLE_KEYS
+    if unknown:
+        raise ValueError(f"unsupported tag name(s): {', '.join(sorted(unknown))}")
+
+    path = Path(path)
+    fmt = detect_format(path)
+    try:
+        if fmt is AudioFormat.MP3:
+            _write_mp3(path, values, track, artwork)
+        else:
+            _write_mp4(path, values, track, artwork)
+    except mutagen.MutagenError as e:
+        raise TagWriteError(f"{path}: can't save tags ({e})") from e
+    except OSError as e:
+        raise TagWriteError(f"{path}: can't save tags ({e.strerror})") from e
+
+
+def parse_disc(value: str) -> tuple[int, int | None]:
+    """``"1"`` → ``(1, None)``; ``"1/2"`` → ``(1, 2)``."""
+    number, _, total = value.partition("/")
+    return int(number), int(total) if total.strip() else None
+
+
+def _write_mp3(
+    path: Path,
+    values: Mapping[str, str],
+    track: tuple[int, int] | None,
+    artwork: Artwork | None,
+) -> None:
+    try:
+        tags = ID3(path)
+    except ID3NoHeaderError:
+        tags = ID3()
+
+    for name, value in values.items():
+        if name in _ID3_TEXT_FRAMES:
+            frame = _ID3_TEXT_FRAMES[name]
+            tags.setall(frame.__name__, [frame(encoding=_UTF8, text=[value])])
+        elif name == "Comment":
+            # Replace only the plain English comment; keep others (e.g. iTunNORM).
+            tags.setall("COMM::eng", [COMM(encoding=_UTF8, lang="eng", desc="", text=[value])])
+        elif name == "Disc":
+            number, total = parse_disc(value)
+            text = f"{number}/{total}" if total else str(number)
+            tags.setall("TPOS", [TPOS(encoding=_UTF8, text=[text])])
+
+    if track is not None:
+        tags.setall("TRCK", [TRCK(encoding=_UTF8, text=[f"{track[0]}/{track[1]}"])])
+
+    if artwork is not None:
+        for key in [k for k, f in tags.items() if k.startswith("APIC") and f.type == PictureType.COVER_FRONT]:
+            del tags[key]
+        tags.add(
+            APIC(
+                encoding=_UTF8,
+                mime=artwork.mime,
+                type=PictureType.COVER_FRONT,
+                desc="",
+                data=artwork.data,
+            )
+        )
+
+    # Convert v2.4-only frames (TDRC → TYER, etc.) before saving as v2.3.
+    tags.update_to_v23()
+    tags.save(path, v2_version=3)
+
+
+def _write_mp4(
+    path: Path,
+    values: Mapping[str, str],
+    track: tuple[int, int] | None,
+    artwork: Artwork | None,
+) -> None:
+    audio = MP4(path)
+    if audio.tags is None:
+        audio.add_tags()
+    tags = audio.tags
+
+    for name, value in values.items():
+        if name in _MP4_TEXT_ATOMS:
+            tags[_MP4_TEXT_ATOMS[name]] = [value]
+        elif name == "Disc":
+            number, total = parse_disc(value)
+            tags["disk"] = [(number, total or 0)]
+
+    if track is not None:
+        tags["trkn"] = [track]
+
+    if artwork is not None:
+        image_format = MP4Cover.FORMAT_PNG if artwork.mime == "image/png" else MP4Cover.FORMAT_JPEG
+        tags["covr"] = [MP4Cover(artwork.data, imageformat=image_format)]
+
+    audio.save()

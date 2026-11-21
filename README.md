@@ -113,8 +113,10 @@ A small mapping layer turns tag names into format-specific fields:
 | Disc n/total | `TPOS` | `disk` |
 | Artwork | `APIC` (type 3, front cover) | `covr` |
 
-- MP3 files are saved as ID3v2.3, which Apple Music reads most reliably. Files with no tag get a new one.
-- Only the fields the program sets are changed; other existing tags are kept. When artwork is applied, it replaces any existing front cover; when no artwork is applied, existing artwork is left alone.
+- The format is detected from the file's contents, not its extension.
+- MP3 files are saved as ID3v2.3, which Apple Music reads most reliably: text is stored as UTF-16 and v2.4-only frames are converted (e.g. the year is written as `TYER`). Files with no tag get a new one.
+- Only the fields the program sets are changed; other existing tags are kept. For MP3, Comment replaces only the plain English comment, so iTunes' own comments (e.g. `iTunNORM`) survive.
+- When artwork is applied, it replaces any existing front cover (other MP3 picture types such as a back cover are kept); when no artwork is applied, existing artwork is left alone.
 - Raw `.aac` (ADTS) files can't hold MP4 tags. The program reports them as unsupported and skips them rather than failing silently.
 
 ### Album Artwork
@@ -187,9 +189,9 @@ audio-file-tagger/
 - ~~Implement `artwork.py`: `Artwork:` key lookup, cover-file search, JPEG/PNG detection.~~
 - ~~Tests: explicit path, auto-detected cover, no cover, missing file, non-image file.~~
 
-### Phase 6: Tag Writer
-- Implement `writer.py` for MP3 (ID3) and M4A (MP4), including track numbers and artwork.
-- Tests: write to fixture copies in a temp dir, read back with mutagen, confirm artwork is embedded when given and existing artwork is kept when not.
+### Phase 6: Tag Writer ✅
+- ~~Implement `writer.py` for MP3 (ID3) and M4A (MP4), including track numbers and artwork.~~
+- ~~Tests: write to fixture copies in a temp dir, read back with mutagen, confirm artwork is embedded when given and existing artwork is kept when not.~~
 
 ### Phase 7: CLI and Dry Run
 - Wire everything together in `cli.py`; add `--dry-run` output as a readable table, including the year found for each title and which artwork image will be used.
