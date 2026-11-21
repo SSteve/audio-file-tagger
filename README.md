@@ -121,8 +121,8 @@ A small mapping layer turns tag names into format-specific fields:
 
 The same image is embedded in every file. It is found as follows:
 
-1. If the tag file has an `Artwork:` key, that image is used. If the file doesn't exist or isn't a JPEG or PNG, it's an error.
-2. Otherwise, the program looks in `FOLDER` for `cover.jpg`, `cover.jpeg`, `cover.png`, `folder.jpg` or `folder.png` (case-insensitive) and uses the first one found.
+1. If the tag file has an `Artwork:` key, that image is used. A relative path is relative to the tag file's folder; absolute paths and `~` also work. If the file doesn't exist or isn't a JPEG or PNG, it's an error.
+2. Otherwise, the program looks in `FOLDER` for `cover.jpg`, `cover.jpeg`, `cover.png`, `folder.jpg` or `folder.png` (case-insensitive) and uses the first one found, in that order. A cover file that turns out not to be a JPEG or PNG is also an error rather than being skipped.
 3. If none is found, no artwork is applied and existing artwork is left alone.
 
 `--no-artwork` skips all of this. The image type is detected from the file's first bytes, not its extension, and passed to mutagen with the right MIME type (`image/jpeg` or `image/png`). Images are embedded as is, without resizing.
@@ -183,9 +183,9 @@ audio-file-tagger/
 - ~~Implement `files.py`: extension filter, hidden-file skip, natural sort.~~
 - ~~Tests: mixed-case extensions, unpadded numbers, ignored files.~~
 
-### Phase 5: Album Artwork
-- Implement `artwork.py`: `Artwork:` key lookup, cover-file search, JPEG/PNG detection.
-- Tests: explicit path, auto-detected cover, no cover, missing file, non-image file.
+### Phase 5: Album Artwork ✅
+- ~~Implement `artwork.py`: `Artwork:` key lookup, cover-file search, JPEG/PNG detection.~~
+- ~~Tests: explicit path, auto-detected cover, no cover, missing file, non-image file.~~
 
 ### Phase 6: Tag Writer
 - Implement `writer.py` for MP3 (ID3) and M4A (MP4), including track numbers and artwork.
