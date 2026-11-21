@@ -57,11 +57,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="folder with the audio files (default: the folder that holds TAGFILE)",
     )
     parser.add_argument(
+        "-y",
         "--year-from-title",
         action="store_true",
         help="take the Year tag from a year or date at the end of each title",
     )
     parser.add_argument(
+        "-d",
         "--dry-run",
         action="store_true",
         help="show what would be written without changing any files",

@@ -213,6 +213,17 @@ def test_dry_run_marks_only_header_year_fallback(tmp_path, capsys):
     assert rows[1].endswith("  1990 (header)")
 
 
+@pytest.mark.parametrize("flags", [["-d", "-y"], ["-dy"], ["-yd"]])
+def test_short_options(tmp_path, capsys, flags):
+    files = make_folder(tmp_path, "01.mp3")
+    tagfile = write_tagfile(tmp_path / "tags.txt", "Year: 1990\n\nScarlet Begonias 5/8/77\n")
+    before = snapshot(files)
+    assert main([str(tagfile), *flags]) == 0
+    assert snapshot(files) == before  # -d: nothing written
+    (row,) = table_rows(capsys.readouterr().out)
+    assert row.endswith("  1977")  # -y: year from title
+
+
 def test_dry_run_header_year_unmarked_without_flag(tmp_path, capsys):
     make_folder(tmp_path, "01.mp3")
     tagfile = write_tagfile(tmp_path / "tags.txt", "Year: 1990\n\nScarlet Begonias 5/8/77\n")

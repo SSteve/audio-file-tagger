@@ -50,8 +50,8 @@ audio-file-tagger TAGFILE [FOLDER] [options]
 |---|---|
 | `TAGFILE` | Path to the text file with tag values and titles |
 | `FOLDER` | Folder with the audio files (default: the folder that holds `TAGFILE`) |
-| `--year-from-title` | Take the Year tag from a year at the end of each title |
-| `--dry-run` | Print the planned file → tag mapping without writing anything. With `--year-from-title`, a year marked `(header)` means the title had no year and the tag file's `Year:` was used; `-` means no year will be set |
+| `-y`, `--year-from-title` | Take the Year tag from a year at the end of each title |
+| `-d`, `--dry-run` | Print the planned file → tag mapping without writing anything. With `--year-from-title`, a year marked `(header)` means the title had no year and the tag file's `Year:` was used; `-` means no year will be set |
 | `--no-track-numbers` | Don't set track number / total (they are set by default) |
 | `--no-artwork` | Don't apply album artwork, even if a cover image is found |
 
