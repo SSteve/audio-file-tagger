@@ -166,13 +166,13 @@ audio-file-tagger/
 
 ## Plan
 
-### Phase 1: Project Setup
-- ~~Run `uv init` to create `pyproject.toml`, `.python-version` and the `src/audio_file_tagger/` package.~~ Done.
-- ~~Add a `.gitignore` for Python.~~ Done.
-- Replace the placeholder `description` in `pyproject.toml`.
-- `uv add mutagen` and `uv add --dev pytest`; commit `uv.lock`.
-- Point the console script at the real entry point: `audio-file-tagger = "audio_file_tagger.cli:main"`, and remove the placeholder `main()` from `__init__.py`.
-- Confirm `uv run audio-file-tagger --help` and `uv run pytest` both work.
+### Phase 1: Project Setup ✅
+- ~~Run `uv init` to create `pyproject.toml`, `.python-version` and the `src/audio_file_tagger/` package.~~
+- ~~Add a `.gitignore` for Python.~~
+- ~~Replace the placeholder `description` in `pyproject.toml`.~~
+- ~~`uv add mutagen` and `uv add --dev pytest`; commit `uv.lock`.~~
+- ~~Point the console script at the real entry point: `audio-file-tagger = "audio_file_tagger.cli:main"`, and remove the placeholder `main()` from `__init__.py`.~~
+- ~~Confirm `uv run audio-file-tagger --help` and `uv run pytest` both work.~~
 
 ### Phase 2: Tag File Parser
 - Implement `tagfile.py`: header parsing, key validation, title list.

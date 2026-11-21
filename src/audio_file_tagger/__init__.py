@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from audio-file-tagger!")
+"""Tag MP3/AAC files with metadata taken from a text file."""

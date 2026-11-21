@@ -7,11 +7,21 @@ authors = [
     { name = "Steve Nicholson", email = "ssteve@mac.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "mutagen>=1.48.1",
+]
 
 [project.scripts]
-audio-file-tagger = "audio_file_tagger:main"
+audio-file-tagger = "audio_file_tagger.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
