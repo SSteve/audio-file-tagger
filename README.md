@@ -21,14 +21,29 @@ Optionally, the Year value for the audio file will be taken from the year at the
 
 ### Dependencies
 
-- **Python 3.10+** (standard library: `argparse`, `pathlib`, `re`, `dataclasses`)
+- **Python 3.14** (pinned in `.python-version`; standard library: `argparse`, `pathlib`, `re`, `dataclasses`)
 - **[mutagen](https://mutagen.readthedocs.io/)**: the only third-party dependency. It reads and writes ID3 tags (MP3) and MP4 atoms (AAC in `.m4a`/`.mp4` containers) without re-encoding the audio.
-- **pytest** for tests (dev only)
+- **pytest** for tests (dev dependency group only)
+
+### Development with uv
+
+The project is managed with [uv](https://docs.astral.sh/uv/), set up with `uv init` as a packaged app (`src/` layout, `uv_build` backend). uv creates and manages `.venv/` and `uv.lock`; there's no need to activate the environment by hand.
+
+| Task | Command |
+|---|---|
+| Add the runtime dependency | `uv add mutagen` |
+| Add the test dependency | `uv add --dev pytest` |
+| Sync the environment after a pull | `uv sync` |
+| Run the tests | `uv run pytest` |
+| Run the program from the project | `uv run audio-file-tagger TAGFILE [FOLDER]` |
+| Install it as a command for everyday use | `uv tool install .` (re-run with `--reinstall` after changes) |
+
+`uv.lock` is committed so the environment is reproducible; `.venv/` is already in `.gitignore`.
 
 ### Command-Line Interface
 
 ```
-audio-tagger TAGFILE [FOLDER] [options]
+audio-file-tagger TAGFILE [FOLDER] [options]
 ```
 
 | Argument / Option | Meaning |
@@ -128,12 +143,13 @@ Out of scope: the program only tags files and never renames or moves them.
 
 ```
 audio-file-tagger/
-├── pyproject.toml          # package metadata, mutagen dependency, console script entry point
-├── README.md
-├── roadmap.md
-├── src/audio_tagger/
+├── pyproject.toml          # package metadata, dependencies, console script entry point
+├── uv.lock                 # locked dependency versions (managed by uv)
+├── .python-version         # Python version for uv (3.14)
+├── README.md               # this file
+├── src/audio_file_tagger/
 │   ├── __init__.py
-│   ├── cli.py              # argparse, orchestration, output
+│   ├── cli.py              # argparse, orchestration, output; main() is the entry point
 │   ├── tagfile.py          # parse tag file → TagSpec(common: dict, titles: list)
 │   ├── year.py             # year extraction
 │   ├── files.py            # discover + natural-sort audio files
@@ -151,8 +167,12 @@ audio-file-tagger/
 ## Plan
 
 ### Phase 1: Project Setup
-- Create `pyproject.toml`, package skeleton, and a virtual environment.
-- Add mutagen and pytest; add a `.gitignore` for Python.
+- ~~Run `uv init` to create `pyproject.toml`, `.python-version` and the `src/audio_file_tagger/` package.~~ Done.
+- ~~Add a `.gitignore` for Python.~~ Done.
+- Replace the placeholder `description` in `pyproject.toml`.
+- `uv add mutagen` and `uv add --dev pytest`; commit `uv.lock`.
+- Point the console script at the real entry point: `audio-file-tagger = "audio_file_tagger.cli:main"`, and remove the placeholder `main()` from `__init__.py`.
+- Confirm `uv run audio-file-tagger --help` and `uv run pytest` both work.
 
 ### Phase 2: Tag File Parser
 - Implement `tagfile.py`: header parsing, key validation, title list.
@@ -180,7 +200,8 @@ audio-file-tagger/
 - Manual test on a real 30 Days of Dead download, then import into Apple Music to confirm tags and artwork display correctly.
 
 ### Phase 8: Documentation
-- README with installation, usage, and a sample tag file.
+- Add Installation (`uv tool install .`) and Usage sections near the top of this README, with a sample tag file.
+- Once the plan is complete, trim or move the Plan section so the README describes the finished program.
 
 ## Decisions
 
