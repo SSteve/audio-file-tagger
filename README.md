@@ -76,19 +76,15 @@ Morning Dew (1972)
 
 ### Year Extraction
 
-With `--year-from-title`, the end of each title is checked against two patterns, in this order. Either may be wrapped in `()` or `[]` and preceded by a separator such as `-` or `,`.
+With `--year-from-title`, the end of each title is checked against two patterns, in this order. Either may be wrapped in matching `()` or `[]` and preceded by a separator such as `-` or `,`. Implemented in `year.py` as `extract_year(title)`.
 
-1. **Date with a short or full year:** month, day and year separated by `/`, `-` or `.`, e.g. `5/8/77`, `5-8-77`, `05.08.1977`, `5/8/1977`.
-   ```
-   r"[\s,\-–]*[\(\[]?\d{1,2}[/\-.]\d{1,2}[/\-.](\d{2}|\d{4})[\)\]]?\s*$"
-   ```
+1. **Date with a short or full year:** month, day and year separated by `/`, `-` or `.` (the same separator both times), e.g. `5/8/77`, `5-8-77`, `05.08.1977`, `5/8/1977`.
 2. **Four-digit year on its own:** `19xx` or `20xx`, e.g. `Title 1977`, `Title (1977)`.
-   ```
-   r"[\s,\-–]*[\(\[]?((?:19|20)\d{2})[\)\]]?\s*$"
-   ```
 
 - A two-digit year is expanded with a pivot: `00`–`29` → `20xx`, `30`–`99` → `19xx`. This covers the Grateful Dead's 1965–1995 era and recent releases.
-- Month and day are only checked for being in range (1–12, 1–31) so a title ending in something like `20/40/77` isn't read as a date. Only the year is used for the tag.
+- Month and day are only checked for being in range (1–12, 1–31) so a title ending in something like `20/40/77` isn't read as a date. Such a title gets no year from the title. Only the year is used for the tag.
+- The year or date must be separated from the song name by a space or separator (`Song21977` and `Song 125/8/77` don't match), and there must be a song name before it (a title that is just `1999` has no year).
+- A two-digit year on its own (`Song 77`) isn't recognized.
 - If a pattern matches, the year becomes that file's Year tag, overriding any `Year:` in the header.
 - If it doesn't match, the header Year (if any) is used and a warning is printed.
 - The title itself is written unchanged, including the year.
@@ -179,9 +175,9 @@ audio-file-tagger/
 - ~~Implement `tagfile.py`: header parsing, key validation, title list.~~
 - ~~Tests: normal file, comments, missing blank line, unknown key, empty title section, UTF-8 titles.~~
 
-### Phase 3: Year Extraction
-- Implement `year.py` with an extract function covering both dates and four-digit years.
-- Tests: `Title 1977`, `Title (1977)`, `Title - 1977`, `Title [1977]`, `Title 5/8/77`, `Title 5-8-77`, `Title (05.08.1977)`, `Title 1/1/05` (→ 2005), out-of-range dates, no year, a title that is itself a number.
+### Phase 3: Year Extraction ✅
+- ~~Implement `year.py` with an extract function covering both dates and four-digit years.~~
+- ~~Tests: `Title 1977`, `Title (1977)`, `Title - 1977`, `Title [1977]`, `Title 5/8/77`, `Title 5-8-77`, `Title (05.08.1977)`, `Title 1/1/05` (→ 2005), out-of-range dates, no year, a title that is itself a number.~~
 
 ### Phase 4: File Discovery
 - Implement `files.py`: extension filter, hidden-file skip, natural sort.
