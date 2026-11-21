@@ -67,8 +67,9 @@ Fire on the Mountain 1977
 Morning Dew (1972)
 ```
 
-- **Header section:** `Key: Value` lines up to the first blank line. Keys are case-insensitive. Lines beginning with `#` are comments.
+- **Header section:** `Key: Value` lines up to the first blank line. Keys ignore case and spaces (`album artist`, `AlbumArtist`). Lines beginning with `#` are comments. Blank lines before the header are ignored.
 - **Supported keys:** Artist, Album, Album Artist, Genre, Year, Composer, Comment, Disc, Artwork. An unknown key is an error, so typos are caught rather than silently ignored.
+- **Header checks:** a repeated key or an empty value is an error. `Year` must be a four-digit year (`19xx`/`20xx`), and `Disc` must be `n` or `n/total`. Errors give the line number.
 - **Artwork key:** the path to a JPEG or PNG image, relative to the tag file (see [Album Artwork](#album-artwork)).
 - **Titles section:** one title per non-blank line after the blank line. Leading/trailing whitespace is trimmed; blank lines in this section are ignored.
 - The file is read as UTF-8 (with BOM tolerated) so titles with non-ASCII characters work.
@@ -174,9 +175,9 @@ audio-file-tagger/
 - ~~Point the console script at the real entry point: `audio-file-tagger = "audio_file_tagger.cli:main"`, and remove the placeholder `main()` from `__init__.py`.~~
 - ~~Confirm `uv run audio-file-tagger --help` and `uv run pytest` both work.~~
 
-### Phase 2: Tag File Parser
-- Implement `tagfile.py`: header parsing, key validation, title list.
-- Tests: normal file, comments, missing blank line, unknown key, empty title section, UTF-8 titles.
+### Phase 2: Tag File Parser ✅
+- ~~Implement `tagfile.py`: header parsing, key validation, title list.~~
+- ~~Tests: normal file, comments, missing blank line, unknown key, empty title section, UTF-8 titles.~~
 
 ### Phase 3: Year Extraction
 - Implement `year.py` with an extract function covering both dates and four-digit years.
