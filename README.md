@@ -91,8 +91,8 @@ With `--year-from-title`, the end of each title is checked against two patterns,
 
 ### File Matching
 
-1. List files in `FOLDER` with extensions `.mp3`, `.m4a`, `.mp4`, `.aac` (case-insensitive); skip hidden files such as `._*` and `.DS_Store`.
-2. Sort with a **natural sort** (so `track2.mp3` comes before `track10.mp3`), since plain lexical sorting would misorder unpadded track numbers.
+1. List files directly in `FOLDER` (subfolders aren't searched) with extensions `.mp3`, `.m4a`, `.mp4`, `.aac` (case-insensitive); skip hidden files such as `._*` and `.DS_Store`.
+2. Sort with a **natural sort** (so `track2.mp3` comes before `track10.mp3`), since plain lexical sorting would misorder unpadded track numbers. Text compares case-insensitively; names that differ only in zero padding (`01` vs `1`) fall back to plain name order.
 3. Pair files with titles in order. If the counts differ, stop with an error listing both counts and write nothing.
 
 ### Writing Tags
@@ -179,9 +179,9 @@ audio-file-tagger/
 - ~~Implement `year.py` with an extract function covering both dates and four-digit years.~~
 - ~~Tests: `Title 1977`, `Title (1977)`, `Title - 1977`, `Title [1977]`, `Title 5/8/77`, `Title 5-8-77`, `Title (05.08.1977)`, `Title 1/1/05` (→ 2005), out-of-range dates, no year, a title that is itself a number.~~
 
-### Phase 4: File Discovery
-- Implement `files.py`: extension filter, hidden-file skip, natural sort.
-- Tests: mixed-case extensions, unpadded numbers, ignored files.
+### Phase 4: File Discovery ✅
+- ~~Implement `files.py`: extension filter, hidden-file skip, natural sort.~~
+- ~~Tests: mixed-case extensions, unpadded numbers, ignored files.~~
 
 ### Phase 5: Album Artwork
 - Implement `artwork.py`: `Artwork:` key lookup, cover-file search, JPEG/PNG detection.
