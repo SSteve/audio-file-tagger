@@ -117,7 +117,9 @@ A small mapping layer turns tag names into format-specific fields:
 - MP3 files are saved as ID3v2.3, which Apple Music reads most reliably: text is stored as UTF-16 and v2.4-only frames are converted (e.g. the year is written as `TYER`). Files with no tag get a new one.
 - Only the fields the program sets are changed; other existing tags are kept. For MP3, Comment replaces only the plain English comment, so iTunes' own comments (e.g. `iTunNORM`) survive.
 - When artwork is applied, it replaces any existing front cover (other MP3 picture types such as a back cover are kept); when no artwork is applied, existing artwork is left alone.
-- Raw `.aac` (ADTS) files can't hold MP4 tags. The program reports them as unsupported and skips them rather than failing silently.
+- The MP3 artwork frame (`APIC`) is written the way iTunes writes it: Latin-1 encoding with an empty description. Apple Music doesn't show artwork whose frame uses UTF-16, even though Finder and other taggers do.
+- Apple Music remembers artwork from when a track was first imported. To pick up new artwork on tracks already in the library, remove them from the library and import them again.
+- Raw `.aac` (ADTS) files can't hold MP4 tags. The program reports them as unsupported and stops before writing anything. Skipping them instead would shift every later title onto the wrong file. Convert them to `.m4a` first.
 
 ### Album Artwork
 
@@ -137,6 +139,8 @@ Out of scope: the program only tags files and never renames or moves them.
 
 - All parsing and validation (tag file, file count, supported formats, artwork image) happens **before** any file is written, so a mistake can't leave a folder half-tagged.
 - If one file fails to write, the error is reported, the remaining files are still processed, and the program exits non-zero.
+- `--dry-run` runs the same validation, so it also reports these errors.
+- Errors and warnings (such as a title with no year under `--year-from-title`) go to stderr; exit code 0 means every file was tagged, 1 means a validation or write error, 2 means bad command-line arguments.
 
 ### Project Layout
 
@@ -148,6 +152,7 @@ audio-file-tagger/
 ├── README.md               # this file
 ├── src/audio_file_tagger/
 │   ├── __init__.py
+│   ├── __main__.py         # allows `python -m audio_file_tagger`
 │   ├── cli.py              # argparse, orchestration, output; main() is the entry point
 │   ├── tagfile.py          # parse tag file → TagSpec(common: dict, titles: list)
 │   ├── year.py             # year extraction
@@ -193,10 +198,10 @@ audio-file-tagger/
 - ~~Implement `writer.py` for MP3 (ID3) and M4A (MP4), including track numbers and artwork.~~
 - ~~Tests: write to fixture copies in a temp dir, read back with mutagen, confirm artwork is embedded when given and existing artwork is kept when not.~~
 
-### Phase 7: CLI and Dry Run
-- Wire everything together in `cli.py`; add `--dry-run` output as a readable table, including the year found for each title and which artwork image will be used.
-- Validate everything first, then write.
-- Manual test on a real 30 Days of Dead download, then import into Apple Music to confirm tags and artwork display correctly.
+### Phase 7: CLI and Dry Run ✅
+- ~~Wire everything together in `cli.py`; add `--dry-run` output as a readable table, including the year found for each title and which artwork image will be used.~~
+- ~~Validate everything first, then write.~~
+- ~~Manual test on a real 30 Days of Dead download, then import into Apple Music to confirm tags and artwork display correctly.~~ This found that Apple Music didn't show artwork written with a UTF-16 description; fixed by writing it as Latin-1.
 
 ### Phase 8: Documentation
 - Add Installation (`uv tool install .`) and Usage sections near the top of this README, with a sample tag file.
