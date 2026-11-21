@@ -187,6 +187,15 @@ def test_mp3_artwork_embedded(mp3, png):
     assert cover.data == png.data
 
 
+def test_mp3_artwork_frame_is_latin1_with_empty_description(mp3, jpeg):
+    # Apple Music doesn't show artwork whose APIC frame uses UTF-16
+    # (a BOM-prefixed empty description). Write it the way iTunes does.
+    write_tags(mp3, {"Title": "Björk ♪"}, artwork=jpeg)
+    raw = mp3.read_bytes()
+    start = raw.index(b"APIC") + 10  # skip the 10-byte frame header
+    assert raw[start:].startswith(b"\x00image/jpeg\x00\x03\x00" + jpeg.data[:4])
+
+
 def test_mp3_artwork_replaces_front_cover_keeps_other_pictures(mp3, jpeg, png):
     tags = ID3()
     tags.add(APIC(encoding=3, mime="image/jpeg", type=PictureType.COVER_FRONT, desc="old", data=jpeg.data))

@@ -55,7 +55,8 @@ _MP4_TEXT_ATOMS = {
 
 WRITABLE_KEYS = frozenset(_MP4_TEXT_ATOMS) | {"Disc"}
 
-_UTF8 = 3  # ID3 text encoding; mutagen converts to UTF-16 when saving as v2.3
+_LATIN1 = 0  # ID3 text encodings
+_UTF8 = 3  # mutagen converts this to UTF-16 when saving as v2.3
 
 
 class AudioFormat(Enum):
@@ -157,9 +158,12 @@ def _write_mp3(
     if artwork is not None:
         for key in [k for k, f in tags.items() if k.startswith("APIC") and f.type == PictureType.COVER_FRONT]:
             del tags[key]
+        # Latin-1 with an empty description, as iTunes writes it. With UTF-8,
+        # mutagen saves v2.3 as UTF-16 (a BOM-prefixed empty description),
+        # which Finder reads but Apple Music doesn't.
         tags.add(
             APIC(
-                encoding=_UTF8,
+                encoding=_LATIN1,
                 mime=artwork.mime,
                 type=PictureType.COVER_FRONT,
                 desc="",
