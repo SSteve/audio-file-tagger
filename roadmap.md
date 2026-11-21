@@ -38,6 +38,7 @@ audio-tagger TAGFILE [FOLDER] [options]
 | `--year-from-title` | Take the Year tag from a year at the end of each title |
 | `--dry-run` | Print the planned file → tag mapping without writing anything |
 | `--no-track-numbers` | Don't set track number / total (they are set by default) |
+| `--no-artwork` | Don't apply album artwork, even if a cover image is found |
 
 ### Tag File Format
 
@@ -52,19 +53,27 @@ Morning Dew (1972)
 ```
 
 - **Header section:** `Key: Value` lines up to the first blank line. Keys are case-insensitive. Lines beginning with `#` are comments.
-- **Supported keys:** Artist, Album, Album Artist, Genre, Year, Composer, Comment, Disc. An unknown key is an error, so typos are caught rather than silently ignored.
+- **Supported keys:** Artist, Album, Album Artist, Genre, Year, Composer, Comment, Disc, Artwork. An unknown key is an error, so typos are caught rather than silently ignored.
+- **Artwork key:** the path to a JPEG or PNG image, relative to the tag file (see [Album Artwork](#album-artwork)).
 - **Titles section:** one title per non-blank line after the blank line. Leading/trailing whitespace is trimmed; blank lines in this section are ignored.
 - The file is read as UTF-8 (with BOM tolerated) so titles with non-ASCII characters work.
 
 ### Year Extraction
 
-With `--year-from-title`, a regex matches a four-digit year (`19xx` or `20xx`) at the end of the title, optionally wrapped in `()` or `[]` and optionally preceded by a separator such as `-` or `,`:
+With `--year-from-title`, the end of each title is checked against two patterns, in this order. Either may be wrapped in `()` or `[]` and preceded by a separator such as `-` or `,`.
 
-```
-r"[\s,\-–]*[\(\[]?((?:19|20)\d{2})[\)\]]?\s*$"
-```
+1. **Date with a short or full year:** month, day and year separated by `/`, `-` or `.`, e.g. `5/8/77`, `5-8-77`, `05.08.1977`, `5/8/1977`.
+   ```
+   r"[\s,\-–]*[\(\[]?\d{1,2}[/\-.]\d{1,2}[/\-.](\d{2}|\d{4})[\)\]]?\s*$"
+   ```
+2. **Four-digit year on its own:** `19xx` or `20xx`, e.g. `Title 1977`, `Title (1977)`.
+   ```
+   r"[\s,\-–]*[\(\[]?((?:19|20)\d{2})[\)\]]?\s*$"
+   ```
 
-- If it matches, the captured year becomes that file's Year tag, overriding any `Year:` in the header.
+- A two-digit year is expanded with a pivot: `00`–`29` → `20xx`, `30`–`99` → `19xx`. This covers the Grateful Dead's 1965–1995 era and recent releases.
+- Month and day are only checked for being in range (1–12, 1–31) so a title ending in something like `20/40/77` isn't read as a date. Only the year is used for the tag.
+- If a pattern matches, the year becomes that file's Year tag, overriding any `Year:` in the header.
 - If it doesn't match, the header Year (if any) is used and a warning is printed.
 - The title itself is written unchanged, including the year.
 
@@ -90,14 +99,29 @@ A small mapping layer turns tag names into format-specific fields:
 | Comment | `COMM` | `©cmt` |
 | Track n/total | `TRCK` | `trkn` |
 | Disc n/total | `TPOS` | `disk` |
+| Artwork | `APIC` (type 3, front cover) | `covr` |
 
 - MP3 files are saved as ID3v2.3, which Apple Music reads most reliably. Files with no tag get a new one.
-- Only the fields the program sets are changed; other existing tags (artwork, etc.) are kept.
+- Only the fields the program sets are changed; other existing tags are kept. When artwork is applied, it replaces any existing front cover; when no artwork is applied, existing artwork is left alone.
 - Raw `.aac` (ADTS) files can't hold MP4 tags. The program reports them as unsupported and skips them rather than failing silently.
+
+### Album Artwork
+
+The same image is embedded in every file. It is found as follows:
+
+1. If the tag file has an `Artwork:` key, that image is used. If the file doesn't exist or isn't a JPEG or PNG, it's an error.
+2. Otherwise, the program looks in `FOLDER` for `cover.jpg`, `cover.jpeg`, `cover.png`, `folder.jpg` or `folder.png` (case-insensitive) and uses the first one found.
+3. If none is found, no artwork is applied and existing artwork is left alone.
+
+`--no-artwork` skips all of this. The image type is detected from the file's first bytes, not its extension, and passed to mutagen with the right MIME type (`image/jpeg` or `image/png`). Images are embedded as is, without resizing.
+
+### Renaming Files
+
+Out of scope: the program only tags files and never renames or moves them.
 
 ### Error Handling
 
-- All parsing and validation (tag file, file count, supported formats) happens **before** any file is written, so a mistake can't leave a folder half-tagged.
+- All parsing and validation (tag file, file count, supported formats, artwork image) happens **before** any file is written, so a mistake can't leave a folder half-tagged.
 - If one file fails to write, the error is reported, the remaining files are still processed, and the program exits non-zero.
 
 ### Project Layout
@@ -113,12 +137,14 @@ audio-file-tagger/
 │   ├── tagfile.py          # parse tag file → TagSpec(common: dict, titles: list)
 │   ├── year.py             # year extraction
 │   ├── files.py            # discover + natural-sort audio files
+│   ├── artwork.py          # find and load the cover image
 │   └── writer.py           # format detection and mutagen tag writing
 └── tests/
-    ├── fixtures/           # tiny silent MP3 and M4A files, sample tag files
+    ├── fixtures/           # tiny silent MP3 and M4A files, small JPEG/PNG, sample tag files
     ├── test_tagfile.py
     ├── test_year.py
     ├── test_files.py
+    ├── test_artwork.py
     └── test_writer.py
 ```
 
@@ -133,28 +159,32 @@ audio-file-tagger/
 - Tests: normal file, comments, missing blank line, unknown key, empty title section, UTF-8 titles.
 
 ### Phase 3: Year Extraction
-- Implement `year.py` with an extract function.
-- Tests: `Title 1977`, `Title (1977)`, `Title - 1977`, `Title [1977]`, no year, a title that is itself a number.
+- Implement `year.py` with an extract function covering both dates and four-digit years.
+- Tests: `Title 1977`, `Title (1977)`, `Title - 1977`, `Title [1977]`, `Title 5/8/77`, `Title 5-8-77`, `Title (05.08.1977)`, `Title 1/1/05` (→ 2005), out-of-range dates, no year, a title that is itself a number.
 
 ### Phase 4: File Discovery
 - Implement `files.py`: extension filter, hidden-file skip, natural sort.
 - Tests: mixed-case extensions, unpadded numbers, ignored files.
 
-### Phase 5: Tag Writer
-- Implement `writer.py` for MP3 (ID3) and M4A (MP4), including track numbers.
-- Tests: write to fixture copies in a temp dir, read back with mutagen, confirm existing artwork is kept.
+### Phase 5: Album Artwork
+- Implement `artwork.py`: `Artwork:` key lookup, cover-file search, JPEG/PNG detection.
+- Tests: explicit path, auto-detected cover, no cover, missing file, non-image file.
 
-### Phase 6: CLI and Dry Run
-- Wire everything together in `cli.py`; add `--dry-run` output as a readable table.
+### Phase 6: Tag Writer
+- Implement `writer.py` for MP3 (ID3) and M4A (MP4), including track numbers and artwork.
+- Tests: write to fixture copies in a temp dir, read back with mutagen, confirm artwork is embedded when given and existing artwork is kept when not.
+
+### Phase 7: CLI and Dry Run
+- Wire everything together in `cli.py`; add `--dry-run` output as a readable table, including the year found for each title and which artwork image will be used.
 - Validate everything first, then write.
-- Manual test on a real 30 Days of Dead download, then import into Apple Music to confirm tags display correctly.
+- Manual test on a real 30 Days of Dead download, then import into Apple Music to confirm tags and artwork display correctly.
 
-### Phase 7: Documentation
+### Phase 8: Documentation
 - README with installation, usage, and a sample tag file.
 
-## Open Questions
+## Decisions
 
-- 30 Days of Dead titles sometimes end with a full date (e.g. `5/8/77`). Should two-digit-year dates be recognized too?
-- Should the program also rename files (e.g. `01 Scarlet Begonias.mp3`), or only tag them? (Current plan: tag only.)
-- Is album artwork wanted (e.g. a `cover.jpg` in the folder applied to every file)?
+- **Dates in titles:** titles ending in a date with a two-digit year (e.g. `5/8/77`) are recognized for the Year tag.
+- **Renaming:** the program does not rename files; it only tags them.
+- **Artwork:** album artwork is supported, from an `Artwork:` key or a cover image in the folder.
 
