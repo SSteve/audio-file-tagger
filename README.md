@@ -1,21 +1,115 @@
 # Audio File Tagger
 
-## Description
+This program adds tag metadata to existing MP3/AAC files in a given folder. Tag values are taken from a text file. Its main purpose is to tag files downloaded from [30 Days of Dead](https://www.dead.net/30daysofdead) before importing them into Apple's Music app.
 
-This program adds tag metadata to existing MP3/AAC files in a given folder. Tag values are taken from a text file. Its main purpose is to tag files downloaded from [30 Days of Dead](https://www.dead.net/30daysofdead) before importing them in the Apple's Music app.
+It sets the title, artist, album, genre, year, track number and album artwork, and it checks everything before changing any file.
 
-## Details
+## Installation
 
-The app will be written in Python.
+You need [uv](https://docs.astral.sh/uv/). uv downloads Python 3.14 itself if you don't have it.
 
-The app will take the name of a text file. The beginning of the text file will contain values to be applied to every audio file. Example:
-    Artist: Grateful Dead
-    Album: 30 Days of Dead 2026
-    Genre: Rock
+From the project folder, install the `audio-file-tagger` command:
 
-Following that data will be a blank line followed by the song titles. The titles are in the same order as the files when the files are sorted by name.
+```sh
+uv tool install .
+```
 
-Optionally, the Year value for the audio file will be taken from the year at the end of the song title.
+After changing the code, reinstall with `uv tool install --reinstall .`. To run it from the project without installing, use `uv run audio-file-tagger …` instead.
+
+## Usage
+
+```
+audio-file-tagger [options] TAGFILE [FOLDER]
+```
+
+### Quick Start
+
+1. Put the downloaded audio files in a folder, along with the cover image (named `cover.jpg`, `cover.jpeg` or `cover.png`) and a tag file (see below).
+2. Do a dry run to check that each title lines up with the right file:
+   ```sh
+   audio-file-tagger -dy "30 Days of Dead 2026/Track List.txt"
+   ```
+3. If it looks right, tag the files:
+   ```sh
+   audio-file-tagger -y "30 Days of Dead 2026/Track List.txt"
+   ```
+4. Import the folder into Apple Music.
+
+### Sample Tag File
+
+```
+Artist: Grateful Dead
+Album: 30 Days of Dead 2026
+Album Artist: Grateful Dead
+Genre: Rock
+
+The Wheel>Terrapin Station • Philadelphia, PA, The Spectrum • April 22, 1977
+Dark Star • San Francisco, CA, Family Dog at the Great Highway • August 30, 1969
+He's Gone>Truckin'>The Other One • Chicago, IL, International Amphitheatre • February 19, 1973
+```
+
+The lines before the blank line apply to every file. After it comes one title per file, in the same order as the files sorted by name.
+
+### Sample Output
+
+The dry run (`-d`) shows what will be written:
+
+```
+Folder:       30 Days of Dead 2026
+Artist:       Grateful Dead
+Album:        30 Days of Dead 2026
+Album Artist: Grateful Dead
+Genre:        Rock
+Artwork:      30 Days of Dead 2026/cover.jpeg
+
+#    File                                     Title                                                                                           Year
+---  ---------------------------------------  ----------------------------------------------------------------------------------------------  ----
+1/3  day01_bbnPVlvaccVYFaQ_wheel_station.mp3  The Wheel>Terrapin Station • Philadelphia, PA, The Spectrum • April 22, 1977                    1977
+2/3  day02_cdQwdQxspvhvSIJ_star_family.mp3    Dark Star • San Francisco, CA, Family Dog at the Great Highway • August 30, 1969                1969
+3/3  day03_CeioWteLHkHdPPE_gone_gone.mp3      He's Gone>Truckin'>The Other One • Chicago, IL, International Amphitheatre • February 19, 1973  1973
+
+Dry run: no files were changed.
+```
+
+Without `-d`, it tags the files:
+
+```
+Tagged day01_bbnPVlvaccVYFaQ_wheel_station.mp3: The Wheel>Terrapin Station • Philadelphia, PA, The Spectrum • April 22, 1977
+Tagged day02_cdQwdQxspvhvSIJ_star_family.mp3: Dark Star • San Francisco, CA, Family Dog at the Great Highway • August 30, 1969
+Tagged day03_CeioWteLHkHdPPE_gone_gone.mp3: He's Gone>Truckin'>The Other One • Chicago, IL, International Amphitheatre • February 19, 1973
+Tagged 3 of 3 file(s) with artwork cover.jpeg.
+```
+
+### Options
+
+| Argument / Option | Meaning |
+|---|---|
+| `TAGFILE` | Path to the text file with tag values and titles |
+| `FOLDER` | Folder with the audio files (default: the folder that holds `TAGFILE`) |
+| `-y`, `--year-from-title` | Take the Year tag from a year or date at the end of each title |
+| `-d`, `--dry-run` | Print the planned file → tag mapping without writing anything. With `-y`, a year marked `(header)` means the title had no year and the tag file's `Year:` was used; `-` means no year will be set |
+| `--no-track-numbers` | Don't set track number / total (they are set by default) |
+| `--no-artwork` | Don't apply album artwork, even if a cover image is found |
+| `--version` | Show the version |
+| `-h`, `--help` | Show help |
+
+### Tag File Format
+
+- **Header section:** `Key: Value` lines up to the first blank line. Keys ignore case and spaces (`album artist`, `AlbumArtist`). Lines beginning with `#` are comments. Blank lines before the header are ignored.
+- **Supported keys:** Artist, Album, Album Artist, Genre, Year, Composer, Comment, Disc, Artwork. An unknown key is an error, so typos are caught rather than silently ignored.
+- **Header checks:** a repeated key or an empty value is an error. `Year` must be a four-digit year (`19xx`/`20xx`), and `Disc` must be `n` or `n/total`. Errors give the line number.
+- **Artwork key:** the path to a JPEG or PNG image, relative to the tag file (see [Album Artwork](#album-artwork)). Without it, a cover image in the folder is used.
+- **Titles section:** one title per non-blank line after the blank line. Leading/trailing whitespace is trimmed; blank lines in this section are ignored.
+- The file is read as UTF-8 (with BOM tolerated) so titles with non-ASCII characters work.
+
+### Tips
+
+- **Artwork not showing in Apple Music?** Apple Music remembers artwork from when a track was first imported. Remove the tracks from your library and import them again.
+- **Raw `.aac` files** can't hold tags, so the program stops if it finds one. Convert them to `.m4a` first, without re-encoding:
+  ```sh
+  ffmpeg -i input.aac -c copy output.m4a
+  ```
+- **Wrong title on a file?** The number of titles must match the number of files, but the program can't tell if they're in the wrong order. Check the dry run before tagging.
 
 ## Technical Description
 
@@ -27,59 +121,23 @@ Optionally, the Year value for the audio file will be taken from the year at the
 
 ### Development with uv
 
-The project is managed with [uv](https://docs.astral.sh/uv/), set up with `uv init` as a packaged app (`src/` layout, `uv_build` backend). uv creates and manages `.venv/` and `uv.lock`; there's no need to activate the environment by hand.
+The project is managed with [uv](https://docs.astral.sh/uv/) as a packaged app (`src/` layout, `uv_build` backend). uv creates and manages `.venv/` and `uv.lock`; there's no need to activate the environment by hand.
 
 | Task | Command |
 |---|---|
-| Add the runtime dependency | `uv add mutagen` |
-| Add the test dependency | `uv add --dev pytest` |
-| Sync the environment after a pull | `uv sync` |
+| Set up or sync the environment | `uv sync` |
 | Run the tests | `uv run pytest` |
 | Run the program from the project | `uv run audio-file-tagger TAGFILE [FOLDER]` |
-| Install it as a command for everyday use | `uv tool install .` (re-run with `--reinstall` after changes) |
+| Install it as a command | `uv tool install .` (re-run with `--reinstall` after changes) |
 
-`uv.lock` is committed so the environment is reproducible; `.venv/` is already in `.gitignore`.
-
-### Command-Line Interface
-
-```
-audio-file-tagger TAGFILE [FOLDER] [options]
-```
-
-| Argument / Option | Meaning |
-|---|---|
-| `TAGFILE` | Path to the text file with tag values and titles |
-| `FOLDER` | Folder with the audio files (default: the folder that holds `TAGFILE`) |
-| `-y`, `--year-from-title` | Take the Year tag from a year at the end of each title |
-| `-d`, `--dry-run` | Print the planned file → tag mapping without writing anything. With `--year-from-title`, a year marked `(header)` means the title had no year and the tag file's `Year:` was used; `-` means no year will be set |
-| `--no-track-numbers` | Don't set track number / total (they are set by default) |
-| `--no-artwork` | Don't apply album artwork, even if a cover image is found |
-
-### Tag File Format
-
-```
-Artist: Grateful Dead
-Album: 30 Days of Dead 2026
-Genre: Rock
-
-Scarlet Begonias 1977
-Fire on the Mountain 1977
-Morning Dew (1972)
-```
-
-- **Header section:** `Key: Value` lines up to the first blank line. Keys ignore case and spaces (`album artist`, `AlbumArtist`). Lines beginning with `#` are comments. Blank lines before the header are ignored.
-- **Supported keys:** Artist, Album, Album Artist, Genre, Year, Composer, Comment, Disc, Artwork. An unknown key is an error, so typos are caught rather than silently ignored.
-- **Header checks:** a repeated key or an empty value is an error. `Year` must be a four-digit year (`19xx`/`20xx`), and `Disc` must be `n` or `n/total`. Errors give the line number.
-- **Artwork key:** the path to a JPEG or PNG image, relative to the tag file (see [Album Artwork](#album-artwork)).
-- **Titles section:** one title per non-blank line after the blank line. Leading/trailing whitespace is trimmed; blank lines in this section are ignored.
-- The file is read as UTF-8 (with BOM tolerated) so titles with non-ASCII characters work.
+`uv.lock` is committed so the environment is reproducible; `.venv/` is in `.gitignore`. The original development plan is in [PLAN.md](PLAN.md).
 
 ### Year Extraction
 
 With `--year-from-title`, the end of each title is checked against two patterns, in this order. Either may be wrapped in matching `()` or `[]` and preceded by a separator such as `-` or `,`. Implemented in `year.py` as `extract_year(title)`.
 
 1. **Date with a short or full year:** month, day and year separated by `/`, `-` or `.` (the same separator both times), e.g. `5/8/77`, `5-8-77`, `05.08.1977`, `5/8/1977`.
-2. **Four-digit year on its own:** `19xx` or `20xx`, e.g. `Title 1977`, `Title (1977)`.
+2. **Four-digit year on its own:** `19xx` or `20xx`, e.g. `Title 1977`, `Title (1977)`, `Title • April 22, 1977`.
 
 - A two-digit year is expanded with a pivot: `00`–`29` → `20xx`, `30`–`99` → `19xx`. This covers the Grateful Dead's 1965–1995 era and recent releases.
 - Month and day are only checked for being in range (1–12, 1–31) so a title ending in something like `20/40/77` isn't read as a date. Such a title gets no year from the title. Only the year is used for the tag.
@@ -118,8 +176,8 @@ A small mapping layer turns tag names into format-specific fields:
 - Only the fields the program sets are changed; other existing tags are kept. For MP3, Comment replaces only the plain English comment, so iTunes' own comments (e.g. `iTunNORM`) survive.
 - When artwork is applied, it replaces any existing front cover (other MP3 picture types such as a back cover are kept); when no artwork is applied, existing artwork is left alone.
 - The MP3 artwork frame (`APIC`) is written the way iTunes writes it: Latin-1 encoding with an empty description. Apple Music doesn't show artwork whose frame uses UTF-16, even though Finder and other taggers do.
-- Apple Music remembers artwork from when a track was first imported. To pick up new artwork on tracks already in the library, remove them from the library and import them again.
-- Raw `.aac` (ADTS) files can't hold MP4 tags. The program reports them as unsupported and stops before writing anything. Skipping them instead would shift every later title onto the wrong file. Convert them to `.m4a` first.
+- Raw `.aac` (ADTS) files can't hold MP4 tags. The program reports them as unsupported and stops before writing anything. Skipping them instead would shift every later title onto the wrong file.
+- The program only tags files; it never renames or moves them.
 
 ### Album Artwork
 
@@ -130,10 +188,6 @@ The same image is embedded in every file. It is found as follows:
 3. If none is found, no artwork is applied and existing artwork is left alone.
 
 `--no-artwork` skips all of this. The image type is detected from the file's first bytes, not its extension, and passed to mutagen with the right MIME type (`image/jpeg` or `image/png`). Images are embedded as is, without resizing.
-
-### Renaming Files
-
-Out of scope: the program only tags files and never renames or moves them.
 
 ### Error Handling
 
@@ -150,6 +204,7 @@ audio-file-tagger/
 ├── uv.lock                 # locked dependency versions (managed by uv)
 ├── .python-version         # Python version for uv (3.14)
 ├── README.md               # this file
+├── PLAN.md                 # original requirements and development plan
 ├── src/audio_file_tagger/
 │   ├── __init__.py
 │   ├── __main__.py         # allows `python -m audio_file_tagger`
@@ -160,56 +215,11 @@ audio-file-tagger/
 │   ├── artwork.py          # find and load the cover image
 │   └── writer.py           # format detection and mutagen tag writing
 └── tests/
-    ├── fixtures/           # tiny silent MP3 and M4A files, small JPEG/PNG, sample tag files
+    ├── fixtures/           # tiny silent MP3, M4A and raw AAC files; small JPEG/PNG
+    ├── test_cli.py
     ├── test_tagfile.py
     ├── test_year.py
     ├── test_files.py
     ├── test_artwork.py
     └── test_writer.py
 ```
-
-## Plan
-
-### Phase 1: Project Setup ✅
-- ~~Run `uv init` to create `pyproject.toml`, `.python-version` and the `src/audio_file_tagger/` package.~~
-- ~~Add a `.gitignore` for Python.~~
-- ~~Replace the placeholder `description` in `pyproject.toml`.~~
-- ~~`uv add mutagen` and `uv add --dev pytest`; commit `uv.lock`.~~
-- ~~Point the console script at the real entry point: `audio-file-tagger = "audio_file_tagger.cli:main"`, and remove the placeholder `main()` from `__init__.py`.~~
-- ~~Confirm `uv run audio-file-tagger --help` and `uv run pytest` both work.~~
-
-### Phase 2: Tag File Parser ✅
-- ~~Implement `tagfile.py`: header parsing, key validation, title list.~~
-- ~~Tests: normal file, comments, missing blank line, unknown key, empty title section, UTF-8 titles.~~
-
-### Phase 3: Year Extraction ✅
-- ~~Implement `year.py` with an extract function covering both dates and four-digit years.~~
-- ~~Tests: `Title 1977`, `Title (1977)`, `Title - 1977`, `Title [1977]`, `Title 5/8/77`, `Title 5-8-77`, `Title (05.08.1977)`, `Title 1/1/05` (→ 2005), out-of-range dates, no year, a title that is itself a number.~~
-
-### Phase 4: File Discovery ✅
-- ~~Implement `files.py`: extension filter, hidden-file skip, natural sort.~~
-- ~~Tests: mixed-case extensions, unpadded numbers, ignored files.~~
-
-### Phase 5: Album Artwork ✅
-- ~~Implement `artwork.py`: `Artwork:` key lookup, cover-file search, JPEG/PNG detection.~~
-- ~~Tests: explicit path, auto-detected cover, no cover, missing file, non-image file.~~
-
-### Phase 6: Tag Writer ✅
-- ~~Implement `writer.py` for MP3 (ID3) and M4A (MP4), including track numbers and artwork.~~
-- ~~Tests: write to fixture copies in a temp dir, read back with mutagen, confirm artwork is embedded when given and existing artwork is kept when not.~~
-
-### Phase 7: CLI and Dry Run ✅
-- ~~Wire everything together in `cli.py`; add `--dry-run` output as a readable table, including the year found for each title and which artwork image will be used.~~
-- ~~Validate everything first, then write.~~
-- ~~Manual test on a real 30 Days of Dead download, then import into Apple Music to confirm tags and artwork display correctly.~~ This found that Apple Music didn't show artwork written with a UTF-16 description; fixed by writing it as Latin-1.
-
-### Phase 8: Documentation
-- Add Installation (`uv tool install .`) and Usage sections near the top of this README, with a sample tag file.
-- Once the plan is complete, trim or move the Plan section so the README describes the finished program.
-
-## Decisions
-
-- **Dates in titles:** titles ending in a date with a two-digit year (e.g. `5/8/77`) are recognized for the Year tag.
-- **Renaming:** the program does not rename files; it only tags them.
-- **Artwork:** album artwork is supported, from an `Artwork:` key or a cover image in the folder.
-
