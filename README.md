@@ -203,6 +203,7 @@ audio-file-tagger/
 ├── pyproject.toml          # package metadata, dependencies, console script entry point
 ├── uv.lock                 # locked dependency versions (managed by uv)
 ├── .python-version         # Python version for uv (3.14)
+├── LICENSE                 # MIT license
 ├── README.md               # this file
 ├── PLAN.md                 # original requirements and development plan
 ├── src/audio_file_tagger/
@@ -223,3 +224,7 @@ audio-file-tagger/
     ├── test_artwork.py
     └── test_writer.py
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
