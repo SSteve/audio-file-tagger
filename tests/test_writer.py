@@ -334,6 +334,37 @@ def test_m4a_audio_still_readable(m4a, png):
 # --- misc ---
 
 
+
+# --- empty values remove tags ---
+
+
+def test_mp3_empty_value_removes_tag(mp3):
+    write_tags(mp3, {"Title": "One", "Year": "1977", "Comment": "note", "Disc": "1/2"})
+    tags = ID3(mp3)
+    tags.add(COMM(encoding=3, lang="eng", desc="iTunNORM", text=["0000"]))
+    tags.save(mp3, v2_version=3)
+
+    write_tags(mp3, {"Year": "", "Comment": "", "Disc": ""})
+
+    tags = ID3(mp3)
+    assert str(tags["TIT2"]) == "One"
+    assert not tags.getall("TDRC") and not tags.getall("TYER")
+    assert [c.desc for c in tags.getall("COMM")] == ["iTunNORM"]
+    assert not tags.getall("TPOS")
+
+
+def test_mp3_empty_value_on_missing_tag_is_harmless(mp3):
+    write_tags(mp3, {"Year": ""})
+    assert not ID3(mp3).getall("TDRC")
+
+
+def test_m4a_empty_value_removes_tag(m4a):
+    write_tags(m4a, {"Title": "One", "Year": "1977", "Comment": "note", "Disc": "1/2"})
+    write_tags(m4a, {"Year": "", "Comment": "", "Disc": ""})
+    tags = MP4(m4a).tags
+    assert tags["\xa9nam"] == ["One"]
+    assert "\xa9day" not in tags and "\xa9cmt" not in tags and "disk" not in tags
+
 def test_unknown_tag_name_rejected(mp3):
     with pytest.raises(ValueError, match="Artwork"):
         write_tags(mp3, {"Artwork": "cover.jpg"})

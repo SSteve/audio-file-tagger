@@ -149,7 +149,9 @@ def build_plan(
         if found:
             values["Year"] = found
         elif year_from_title:
-            fallback = f"using header Year {header_year}" if header_year else "no Year set"
+            if not header_year:
+                values["Year"] = ""  # clear any existing year, e.g. the download year
+            fallback = f"using header Year {header_year}" if header_year else "any existing Year cleared"
             plan.warnings.append(f"{path.name}: no year at end of title {title!r}; {fallback}")
         plan.files.append(
             PlannedFile(
@@ -178,7 +180,7 @@ def print_plan(plan: Plan, out: TextIO) -> None:
             f"{f.track[0]}/{f.track[1]}" if f.track else "-",
             f.path.name,
             f.values["Title"],
-            f.values.get("Year", "-") + (" (header)" if f.year_fallback else ""),
+            (f.values.get("Year") or "-") + (" (header)" if f.year_fallback else ""),
         )
         for f in plan.files
     ]

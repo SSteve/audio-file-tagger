@@ -87,7 +87,7 @@ Tagged 3 of 3 file(s) with artwork cover.jpeg.
 | `TAGFILE` | Path to the text file with tag values and titles |
 | `FOLDER` | Folder with the audio files (default: the folder that holds `TAGFILE`) |
 | `-y`, `--year-from-title` | Take the Year tag from a year or date at the end of each title |
-| `-d`, `--dry-run` | Print the planned file → tag mapping without writing anything. With `-y`, a year marked `(header)` means the title had no year and the tag file's `Year:` was used; `-` means no year will be set |
+| `-d`, `--dry-run` | Print the planned file → tag mapping without writing anything. With `-y`, a year marked `(header)` means the title had no year and the tag file's `Year:` was used; `-` means the title had no year and there's no `Year:`, so any existing year will be cleared |
 | `--no-track-numbers` | Don't set track number / total (they are set by default) |
 | `--no-artwork` | Don't apply album artwork, even if a cover image is found |
 | `--version` | Show the version |
@@ -144,7 +144,7 @@ With `--year-from-title`, the end of each title is checked against two patterns,
 - The year or date must be separated from the song name by a space or separator (`Song21977` and `Song 125/8/77` don't match), and there must be a song name before it (a title that is just `1999` has no year).
 - A two-digit year on its own (`Song 77`) isn't recognized.
 - If a pattern matches, the year becomes that file's Year tag, overriding any `Year:` in the header.
-- If it doesn't match, the header Year (if any) is used and a warning is printed.
+- If it doesn't match, the header Year is used and a warning is printed. With no header Year, any existing year in the file is cleared (so a stale download year doesn't linger), again with a warning.
 - The title itself is written unchanged, including the year.
 
 ### File Matching

@@ -9,6 +9,7 @@ from mutagen.id3 import ID3
 from mutagen.mp4 import MP4
 
 from audio_file_tagger.cli import main
+from audio_file_tagger.writer import write_tags
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -133,12 +134,30 @@ def test_year_from_title(tmp_path, capsys):
     assert "warning: 03.mp3: no year at end of title 'No Year Here'; using header Year 1990" in err
 
 
-def test_year_from_title_no_header_year(tmp_path, capsys):
-    files = make_folder(tmp_path, "01.mp3")
-    tagfile = write_tagfile(tmp_path / "tags.txt", HEADER + "\nNo Year Here\n")
+def test_year_from_title_no_header_year_clears_existing_year(tmp_path, capsys):
+    files = make_folder(tmp_path, "01.mp3", "02.m4a")
+    for f in files:
+        write_tags(f, {"Year": "2026"})  # e.g. the download year
+    tagfile = write_tagfile(tmp_path / "tags.txt", HEADER + "\nNo Year Here\nAlso None\n")
     assert main([str(tagfile), "--year-from-title"]) == 0
-    assert year_of(files[0]) is None
-    assert "no Year set" in capsys.readouterr().err
+    assert [year_of(f) for f in files] == [None, None]
+    assert "any existing Year cleared" in capsys.readouterr().err
+
+
+def test_dry_run_shows_dash_for_cleared_year(tmp_path, capsys):
+    make_folder(tmp_path, "01.mp3")
+    tagfile = write_tagfile(tmp_path / "tags.txt", HEADER + "\nNo Year Here\n")
+    assert main([str(tagfile), "--dry-run", "--year-from-title"]) == 0
+    (row,) = table_rows(capsys.readouterr().out)
+    assert row.endswith("  -")
+
+
+def test_existing_year_kept_without_year_from_title(tmp_path):
+    files = make_folder(tmp_path, "01.mp3")
+    write_tags(files[0], {"Year": "2026"})
+    tagfile = write_tagfile(tmp_path / "tags.txt", HEADER + "\nNo Year Here 1977\n")
+    assert main([str(tagfile)]) == 0
+    assert year_of(files[0]) == "2026"
 
 
 # --- artwork ---

@@ -1,6 +1,7 @@
 """Write tags to MP3 (ID3) and AAC-in-MP4 (.m4a/.mp4) files with mutagen.
 
 Only the fields passed in are changed; every other existing tag is kept.
+An empty value removes that field's existing tag.
 """
 
 from collections.abc import Mapping
@@ -103,7 +104,8 @@ def write_tags(
     """Write ``values`` (tag name → text) to the file at ``path``.
 
     ``values`` keys must be in ``WRITABLE_KEYS``; ``Disc`` is ``"n"`` or
-    ``"n/total"``. ``track`` is ``(number, total)``. ``artwork`` replaces any
+    ``"n/total"``. An empty value removes that tag (e.g. ``{"Year": ""}``
+    clears an existing year). ``track`` is ``(number, total)``. ``artwork`` replaces any
     existing front cover; when ``None``, existing artwork is left alone.
     """
     unknown = set(values) - WRITABLE_KEYS
@@ -141,15 +143,13 @@ def _write_mp3(
         tags = ID3()
 
     for name, value in values.items():
-        if name in _ID3_TEXT_FRAMES:
+        if not value:
+            _remove_mp3(tags, name)
+        elif name in _ID3_TEXT_FRAMES:
             frame = _ID3_TEXT_FRAMES[name]
             tags.setall(frame.__name__, [frame(encoding=_UTF8, text=[value])])
         elif name == "Comment":
-            # Replace every plain comment (empty description, in any language,
-            # since other taggers use "XXX" or "\x00\x00\x00"); keep named ones
-            # such as iTunNORM.
-            for key in [k for k, f in tags.items() if k.startswith("COMM") and f.desc == ""]:
-                del tags[key]
+            _remove_mp3(tags, name)  # replace plain comments, keep named ones
             tags.add(COMM(encoding=_UTF8, lang="eng", desc="", text=[value]))
         elif name == "Disc":
             number, total = parse_disc(value)
@@ -180,6 +180,19 @@ def _write_mp3(
     tags.save(path, v2_version=3)
 
 
+def _remove_mp3(tags: ID3, name: str) -> None:
+    if name in _ID3_TEXT_FRAMES:
+        # mutagen loads v2.3 TYER/TDAT/TIME as a single v2.4 TDRC frame.
+        tags.delall(_ID3_TEXT_FRAMES[name].__name__)
+    elif name == "Comment":
+        # Every plain comment (empty description, in any language, since other
+        # taggers use "XXX" or "\x00\x00\x00"); named ones such as iTunNORM stay.
+        for key in [k for k, f in tags.items() if k.startswith("COMM") and f.desc == ""]:
+            del tags[key]
+    elif name == "Disc":
+        tags.delall("TPOS")
+
+
 def _write_mp4(
     path: Path,
     values: Mapping[str, str],
@@ -192,7 +205,9 @@ def _write_mp4(
     tags = audio.tags
 
     for name, value in values.items():
-        if name in _MP4_TEXT_ATOMS:
+        if not value:
+            tags.pop("disk" if name == "Disc" else _MP4_TEXT_ATOMS[name], None)
+        elif name in _MP4_TEXT_ATOMS:
             tags[_MP4_TEXT_ATOMS[name]] = [value]
         elif name == "Disc":
             number, total = parse_disc(value)
