@@ -1,7 +1,8 @@
 """Find a recording year at the end of a song title.
 
 Recognized endings (optionally in ``()`` or ``[]``, optionally after a
-separator such as ``-`` or ``,``):
+separator such as ``-`` or ``,``, and optionally followed by ``.``, ``!``
+or ``?``):
 
 * a month/day/year date: ``5/8/77``, ``5-8-77``, ``05.08.1977``
 * a four-digit year: ``1977``
@@ -18,7 +19,7 @@ PIVOT = 30  # two-digit years below this are 20xx, the rest 19xx
 _LEAD = r"(?:^|(?<=[\s,\-–—]))"
 _OPEN = r"(?P<open>[\(\[]?)"
 _CLOSE = r"(?P<close>[\)\]]?)"
-_END = r"\s*$"
+_END = r"[.!?]*\s*$"  # trailing punctuation is allowed: "Song 1977."
 
 _DATE_RE = re.compile(
     _LEAD

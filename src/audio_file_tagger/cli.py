@@ -7,7 +7,7 @@ any file is written, so a mistake can't leave a folder half-tagged.
 import argparse
 import sys
 from dataclasses import dataclass, field
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TextIO
 
@@ -78,8 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="don't apply album artwork, even if a cover image is found",
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {version(PROG)}")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {_version()}")
     return parser
+
+
+def _version() -> str:
+    try:
+        return version(PROG)
+    except PackageNotFoundError:  # running from a source checkout, not installed
+        return "unknown"
 
 
 def build_plan(

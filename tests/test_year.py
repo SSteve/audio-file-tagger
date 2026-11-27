@@ -36,6 +36,12 @@ from audio_file_tagger.year import extract_year
         # Month/day boundaries
         ("Song 12/31/77", "1977"),
         ("Song 1/1/77", "1977"),
+        # Trailing punctuation
+        ("Scarlet Begonias, 1977.", "1977"),
+        ("Scarlet Begonias 1977!", "1977"),
+        ("Scarlet Begonias (1977).", "1977"),
+        ("Scarlet Begonias 5/8/77.", "1977"),
+        ("Scarlet Begonias \u2022 Cornell, May 8, 1977.", "1977"),
     ],
 )
 def test_year_found(title, expected):
