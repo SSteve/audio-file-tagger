@@ -128,6 +128,27 @@ def test_auto_detect_skips_folder_named_like_cover(tmp_path):
     assert find_cover_file(tmp_path).name == "folder.png"
 
 
+
+def test_auto_detect_checks_every_case_variant(tmp_path, monkeypatch):
+    # On a case-sensitive volume, "COVER.JPG" (a folder) and "cover.jpg" (a
+    # file) can both exist. This test's volume may be case-insensitive, so
+    # fake the listing. The folder entry comes last, so keeping only one entry
+    # per lowercased name would keep the folder and lose the file.
+    fake_dir = tmp_path / "elsewhere" / "COVER.JPG"
+    fake_dir.mkdir(parents=True)
+    real = write(tmp_path / "cover.jpg", JPEG)
+    monkeypatch.setattr(Path, "iterdir", lambda self: iter([real, fake_dir]))
+    assert find_cover_file(tmp_path) == real
+
+
+def test_unreadable_folder_is_an_artwork_error(tmp_path, monkeypatch):
+    def denied(self):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(Path, "iterdir", denied)
+    with pytest.raises(ArtworkError, match="Permission denied"):
+        find_artwork(None, tmp_path, tmp_path)
+
 def test_auto_detected_non_image_is_an_error(tmp_path):
     write(tmp_path / "cover.jpg", b"")
     with pytest.raises(ArtworkError, match="JPEG or PNG"):

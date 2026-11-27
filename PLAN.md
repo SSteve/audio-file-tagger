@@ -58,13 +58,15 @@ Optionally, the Year value for the audio file will be taken from the year at the
 ### Phase 9: Code Review
 A code review of `4133326..12ce401` found these issues.
 
-Important:
+#### Important
+
 1. **MP3 artwork can delete a back cover** (`writer.py`). mutagen keys APIC frames by description only, so adding the new front cover (empty description) overwrites any other picture whose description is also empty, despite the README saying other picture types are kept. Fix: give the new frame a description no other APIC uses, or check for an existing `APIC:` key that isn't a front cover first.
 2. **ID3v2.4-only tags are dropped** (`writer.py`). `update_to_v23()` deletes TSOP/TSOA/TSOT (sort artist/album/title), TSST, TDRL, TMOO, TPRO, RVA2 (ReplayGain), TDEN and TDTG, breaking the promise that only the fields the program sets are changed. Fix: remove them before converting and re-add them afterwards, or at least warn.
 3. **"No Year set" keeps the existing year** (`cli.py`). With `-y`, a title with no year and no header `Year:` shows `-` in the dry run, which the README says means no year will be set, but the file keeps its old year (often the download year). Fix: clear the year tag, or change the warning, dry-run legend and README to say the existing year is kept.
 
-Minor:
-4. **Cover lookup on case-sensitive volumes** (`artwork.py`). Only the last entry per lowercased name is kept, so a `COVER.JPG` directory can hide a `cover.jpg` file. An `OSError` there also isn't wrapped in `ArtworkError`, giving a traceback instead of a clean error.
+#### Minor
+
+4. ~~**Cover lookup on case-sensitive volumes** (`artwork.py`). Only the last entry per lowercased name was kept, so a `COVER.JPG` directory could hide a `cover.jpg` file. An `OSError` there also wasn't wrapped in `ArtworkError`, giving a traceback instead of a clean error.~~ Fixed: every case variant is checked and the first regular file wins; folder read errors become `ArtworkError`.
 5. ~~**Crash when run from a source checkout** (`cli.py`). `version(PROG)` runs whenever the parser is built, so running without installing raises `PackageNotFoundError`.~~ Fixed: falls back to `unknown`.
 6. ~~**Other taggers' comments stay in MP3s** (`writer.py`). Only the COMM frame with lang `eng` and an empty description was replaced; empty-description comments in other languages (`XXX`, `\x00\x00\x00`) remained and players might still show them.~~ Fixed: every empty-description comment is replaced; named ones such as iTunNORM are kept.
 7. ~~**Years followed by punctuation aren't found** (`year.py`). `Song, 1977.` or `Song 1977!` returned no year.~~ Fixed: trailing `.`, `!` and `?` are allowed after the year or date.

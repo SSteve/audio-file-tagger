@@ -47,14 +47,27 @@ def find_artwork(
 
 
 def find_cover_file(folder: str | Path) -> Path | None:
-    """Return the first ``COVER_NAMES`` file in ``folder``, ignoring case."""
-    by_name = {
-        p.name.lower(): p for p in Path(folder).iterdir() if p.name.lower() in COVER_NAMES
-    }
-    for name in COVER_NAMES:
-        path = by_name.get(name)
-        if path is not None and path.is_file():
-            return path
+    """Return the first ``COVER_NAMES`` file in ``folder``, ignoring case.
+
+    On a case-sensitive volume several entries can share a lowercased name
+    (``Cover.jpg`` and ``cover.jpg``), so every one is checked and the first
+    that is a regular file wins; a directory with a cover-like name is skipped.
+
+    Raises ``ArtworkError`` if the folder can't be read.
+    """
+    folder = Path(folder)
+    try:
+        candidates: dict[str, list[Path]] = {}
+        for p in sorted(folder.iterdir()):
+            name = p.name.lower()
+            if name in COVER_NAMES:
+                candidates.setdefault(name, []).append(p)
+        for name in COVER_NAMES:
+            for path in candidates.get(name, []):
+                if path.is_file():
+                    return path
+    except OSError as e:
+        raise ArtworkError(f"can't search {folder} for a cover image: {e.strerror or e}") from e
     return None
 
 
