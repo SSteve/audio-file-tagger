@@ -56,6 +56,26 @@ _MP4_TEXT_ATOMS = {
 
 WRITABLE_KEYS = frozenset(_MP4_TEXT_ATOMS) | {"Disc"}
 
+# v2.4-only frames that update_to_v23() would delete but that are kept, as
+# mutagen's docs suggest: v2.3 readers skip frames they don't know, and iTunes
+# itself writes the sort frames (TSOP etc.) in v2.3. Not kept: frames that
+# update_to_v23() converts (TDRC → TYER, TDOR → TORY, TIPL/TMCL → IPLS), and
+# ASPI, SEEK and SIGN, which describe file layout or sign other frames and
+# would be wrong after rewriting.
+_KEEP_V24_FRAMES = (
+    "TSOP",  # artist sort order
+    "TSOA",  # album sort order
+    "TSOT",  # title sort order
+    "TSST",  # set subtitle
+    "TDRL",  # release time
+    "TDEN",  # encoding time
+    "TDTG",  # tagging time
+    "TMOO",  # mood
+    "TPRO",  # produced notice
+    "RVA2",  # relative volume (ReplayGain)
+    "EQU2",  # equalisation
+)
+
 _LATIN1 = 0  # ID3 text encodings
 _UTF8 = 3  # mutagen converts this to UTF-16 when saving as v2.3
 
@@ -175,8 +195,17 @@ def _write_mp3(
             )
         )
 
-    # Convert v2.4-only frames (TDRC → TYER, etc.) before saving as v2.3.
-    tags.update_to_v23()
+    _save_as_v23(tags, path)
+
+
+def _save_as_v23(tags: ID3, path: Path) -> None:
+    """Save as ID3v2.3, converting v2.4 frames but keeping ``_KEEP_V24_FRAMES``."""
+    kept = [frame for name in _KEEP_V24_FRAMES for frame in tags.getall(name)]
+    for name in _KEEP_V24_FRAMES:
+        tags.delall(name)
+    tags.update_to_v23()  # TDRC → TYER etc.; deletes other v2.4-only frames
+    for frame in kept:
+        tags.add(frame)
     tags.save(path, v2_version=3)
 
 

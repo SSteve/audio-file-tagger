@@ -61,7 +61,7 @@ A code review of `4133326..12ce401` found these issues.
 #### Important
 
 1. **MP3 artwork can delete a back cover** (`writer.py`). mutagen keys APIC frames by description only, so adding the new front cover (empty description) overwrites any other picture whose description is also empty, despite the README saying other picture types are kept. Fix: give the new frame a description no other APIC uses, or check for an existing `APIC:` key that isn't a front cover first.
-2. **ID3v2.4-only tags are dropped** (`writer.py`). `update_to_v23()` deletes TSOP/TSOA/TSOT (sort artist/album/title), TSST, TDRL, TMOO, TPRO, RVA2 (ReplayGain), TDEN and TDTG, breaking the promise that only the fields the program sets are changed. Fix: remove them before converting and re-add them afterwards, or at least warn.
+2. ~~**ID3v2.4-only tags are dropped** (`writer.py`). `update_to_v23()` deleted TSOP/TSOA/TSOT (sort artist/album/title), TSST, TDRL, TMOO, TPRO, RVA2 (ReplayGain), TDEN and TDTG, breaking the promise that only the fields the program sets are changed.~~ Fixed: these frames (and EQU2) are set aside before converting and re-added afterwards; only ASPI, SEEK and SIGN are still dropped.
 3. ~~**"No Year set" keeps the existing year** (`cli.py`). With `-y`, a title with no year and no header `Year:` showed `-` in the dry run, which the README says means no year will be set, but the file kept its old year (often the download year).~~ Fixed: the existing year is cleared. An empty value passed to `write_tags` now removes that tag.
 
 #### Minor

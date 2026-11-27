@@ -2,7 +2,22 @@ import shutil
 from pathlib import Path
 
 import pytest
-from mutagen.id3 import APIC, COMM, ID3, TCON, TXXX, PictureType
+from mutagen.id3 import (
+    APIC,
+    COMM,
+    ID3,
+    RVA2,
+    SEEK,
+    TCON,
+    TDRC,
+    TDRL,
+    TIPL,
+    TSOA,
+    TSOP,
+    TSOT,
+    TXXX,
+    PictureType,
+)
 from mutagen.mp4 import MP4, MP4Cover
 
 from audio_file_tagger.artwork import load_artwork
@@ -192,6 +207,46 @@ def test_mp3_without_comment_keeps_existing_comments(mp3):
     write_tags(mp3, {"Title": "One"})
 
     assert [str(c) for c in ID3(mp3).getall("COMM")] == ["keep"]
+
+
+def test_mp3_keeps_v24_only_frames(mp3):
+    # A v2.4 tag from e.g. Picard or foobar2000: sort order and ReplayGain
+    # frames have no v2.3 equivalent but must survive.
+    tags = ID3()
+    tags.add(TSOP(encoding=3, text=["Dead, Grateful"]))
+    tags.add(TSOA(encoding=3, text=["Thirty Days of Dead"]))
+    tags.add(TSOT(encoding=3, text=["Dark Star ☮"]))
+    tags.add(TDRL(encoding=3, text=["2026-11-01"]))
+    tags.add(RVA2(desc="track", channel=1, gain=-6.5, peak=0.9))
+    tags.save(mp3, v2_version=4)
+
+    write_tags(mp3, {"Title": "Dark Star"})
+
+    tags = ID3(mp3, translate=False)
+    assert tags.version[:2] == (2, 3)
+    assert str(tags["TSOP"]) == "Dead, Grateful"
+    assert str(tags["TSOA"]) == "Thirty Days of Dead"
+    assert str(tags["TSOT"]) == "Dark Star ☮"
+    assert str(tags["TDRL"]) == "2026-11-01"
+    assert tags["RVA2:track"].gain == -6.5
+    assert tags["TSOP"].encoding == 1  # UTF-16, as v2.3 requires
+
+
+def test_mp3_v24_frames_still_converted_or_dropped(mp3):
+    tags = ID3()
+    tags.add(TDRC(encoding=3, text=["1977-05-08"]))
+    tags.add(TIPL(encoding=3, people=[["producer", "Owsley"]]))
+    tags.add(SEEK(offset=100, size=0))
+    tags.save(mp3, v2_version=4)
+
+    write_tags(mp3, {"Title": "Dark Star"})
+
+    tags = ID3(mp3, translate=False)
+    assert str(tags["TYER"]) == "1977"
+    assert "TDRC" not in tags
+    assert tags["IPLS"].people == [["producer", "Owsley"]]
+    assert "TIPL" not in tags
+    assert "SEEK" not in tags  # describes file layout, wrong after a rewrite
 
 def test_mp3_rewrite_replaces_not_duplicates(mp3, jpeg):
     write_tags(mp3, {"Title": "One", "Comment": "a"}, track=(1, 2), artwork=jpeg)
