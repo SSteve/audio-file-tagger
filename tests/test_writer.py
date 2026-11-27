@@ -289,6 +289,35 @@ def test_mp3_artwork_replaces_front_cover_keeps_other_pictures(mp3, jpeg, png):
     assert [p.type for p in tags.getall("APIC") if p.type != PictureType.COVER_FRONT] == [PictureType.COVER_BACK]
 
 
+
+def test_mp3_artwork_keeps_other_picture_with_empty_description(mp3, jpeg, png):
+    # mutagen keys pictures by description, so a back cover with desc "" would
+    # be overwritten by the new front cover (also desc "") unless renamed.
+    tags = ID3()
+    tags.add(APIC(encoding=0, mime="image/jpeg", type=PictureType.COVER_BACK, desc="", data=jpeg.data))
+    tags.add(APIC(encoding=0, mime="image/jpeg", type=PictureType.ARTIST, desc="Back Cover", data=jpeg.data))
+    tags.save(mp3, v2_version=3)
+
+    write_tags(mp3, {}, artwork=png)
+
+    pictures = {(p.type, p.desc): p.data for p in ID3(mp3).getall("APIC")}
+    assert pictures == {
+        (PictureType.COVER_FRONT, ""): png.data,
+        (PictureType.COVER_BACK, "Back Cover 2"): jpeg.data,
+        (PictureType.ARTIST, "Back Cover"): jpeg.data,
+    }
+
+
+def test_mp3_artwork_renamed_picture_uses_its_type_name(mp3, jpeg, png):
+    tags = ID3()
+    tags.add(APIC(encoding=0, mime="image/jpeg", type=PictureType.LEAFLET_PAGE, desc="", data=jpeg.data))
+    tags.save(mp3, v2_version=3)
+
+    write_tags(mp3, {}, artwork=png)
+
+    descs = {p.type: p.desc for p in ID3(mp3).getall("APIC")}
+    assert descs == {PictureType.COVER_FRONT: "", PictureType.LEAFLET_PAGE: "Leaflet Page"}
+
 def test_mp3_existing_artwork_kept_without_new_artwork(mp3, jpeg):
     write_tags(mp3, {"Title": "One"}, artwork=jpeg)
     write_tags(mp3, {"Title": "Two"})

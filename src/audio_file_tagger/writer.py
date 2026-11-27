@@ -182,6 +182,7 @@ def _write_mp3(
     if artwork is not None:
         for key in [k for k, f in tags.items() if k.startswith("APIC") and f.type == PictureType.COVER_FRONT]:
             del tags[key]
+        _move_aside_empty_description_picture(tags)
         # Latin-1 with an empty description, as iTunes writes it. With UTF-8,
         # mutagen saves v2.3 as UTF-16 (a BOM-prefixed empty description),
         # which Finder reads but Apple Music doesn't.
@@ -207,6 +208,29 @@ def _save_as_v23(tags: ID3, path: Path) -> None:
     for frame in kept:
         tags.add(frame)
     tags.save(path, v2_version=3)
+
+
+def _move_aside_empty_description_picture(tags: ID3) -> None:
+    """Give a non-front picture with an empty description a unique one.
+
+    mutagen keys APIC frames by description alone, so adding the new front
+    cover (description "") would silently replace, say, a back cover that
+    also has an empty description. Renaming it (to e.g. "Back Cover") keeps it.
+    """
+    other = tags.get("APIC:")
+    if other is None:
+        return
+    # mutagen's PictureType isn't a std Enum (no .name); str() is "PictureType.COVER_BACK".
+    base = str(PictureType(other.type)).rpartition(".")[2].replace("_", " ").title()
+    if base.isdigit():  # a type number mutagen doesn't name
+        base = f"Picture {base}"
+    base = {"Cover Back": "Back Cover", "Cover Front": "Front Cover"}.get(base, base)
+    desc, n = base, 2
+    while f"APIC:{desc}" in tags:
+        desc, n = f"{base} {n}", n + 1
+    del tags["APIC:"]
+    other.desc = desc
+    tags.add(other)
 
 
 def _remove_mp3(tags: ID3, name: str) -> None:
