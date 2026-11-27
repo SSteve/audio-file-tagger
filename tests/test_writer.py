@@ -169,6 +169,30 @@ def test_mp3_keeps_other_tags(mp3):
     assert str(tags["COMM::eng"]) == "Note"
 
 
+
+def test_mp3_comment_replaces_plain_comments_in_any_language(mp3):
+    tags = ID3()
+    tags.add(COMM(encoding=3, lang="XXX", desc="", text=["old xxx"]))
+    tags.add(COMM(encoding=3, lang="\x00\x00\x00", desc="", text=["old null"]))
+    tags.add(COMM(encoding=3, lang="eng", desc="", text=["old eng"]))
+    tags.add(COMM(encoding=3, lang="XXX", desc="iTunNORM", text=["0000"]))
+    tags.save(mp3, v2_version=3)
+
+    write_tags(mp3, {"Comment": "new"})
+
+    comments = {(c.lang, c.desc): str(c) for c in ID3(mp3).getall("COMM")}
+    assert comments == {("eng", ""): "new", ("XXX", "iTunNORM"): "0000"}
+
+
+def test_mp3_without_comment_keeps_existing_comments(mp3):
+    tags = ID3()
+    tags.add(COMM(encoding=3, lang="XXX", desc="", text=["keep"]))
+    tags.save(mp3, v2_version=3)
+
+    write_tags(mp3, {"Title": "One"})
+
+    assert [str(c) for c in ID3(mp3).getall("COMM")] == ["keep"]
+
 def test_mp3_rewrite_replaces_not_duplicates(mp3, jpeg):
     write_tags(mp3, {"Title": "One", "Comment": "a"}, track=(1, 2), artwork=jpeg)
     write_tags(mp3, {"Title": "Two", "Comment": "b"}, track=(2, 2), artwork=jpeg)

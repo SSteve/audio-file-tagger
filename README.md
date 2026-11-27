@@ -173,7 +173,7 @@ A small mapping layer turns tag names into format-specific fields:
 
 - The format is detected from the file's contents, not its extension.
 - MP3 files are saved as ID3v2.3, which Apple Music reads most reliably: text is stored as UTF-16 and v2.4-only frames are converted (e.g. the year is written as `TYER`). Files with no tag get a new one.
-- Only the fields the program sets are changed; other existing tags are kept. For MP3, Comment replaces only the plain English comment, so iTunes' own comments (e.g. `iTunNORM`) survive.
+- Only the fields the program sets are changed; other existing tags are kept. For MP3, Comment replaces every comment with no description (in any language), so iTunes' own named comments (e.g. `iTunNORM`) survive.
 - When artwork is applied, it replaces any existing front cover (other MP3 picture types such as a back cover are kept); when no artwork is applied, existing artwork is left alone.
 - The MP3 artwork frame (`APIC`) is written the way iTunes writes it: Latin-1 encoding with an empty description. Apple Music doesn't show artwork whose frame uses UTF-16, even though Finder and other taggers do.
 - Raw `.aac` (ADTS) files can't hold MP4 tags. The program reports them as unsupported and stops before writing anything. Skipping them instead would shift every later title onto the wrong file.

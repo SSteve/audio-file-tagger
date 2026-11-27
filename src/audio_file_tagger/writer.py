@@ -145,8 +145,12 @@ def _write_mp3(
             frame = _ID3_TEXT_FRAMES[name]
             tags.setall(frame.__name__, [frame(encoding=_UTF8, text=[value])])
         elif name == "Comment":
-            # Replace only the plain English comment; keep others (e.g. iTunNORM).
-            tags.setall("COMM::eng", [COMM(encoding=_UTF8, lang="eng", desc="", text=[value])])
+            # Replace every plain comment (empty description, in any language,
+            # since other taggers use "XXX" or "\x00\x00\x00"); keep named ones
+            # such as iTunNORM.
+            for key in [k for k, f in tags.items() if k.startswith("COMM") and f.desc == ""]:
+                del tags[key]
+            tags.add(COMM(encoding=_UTF8, lang="eng", desc="", text=[value]))
         elif name == "Disc":
             number, total = parse_disc(value)
             text = f"{number}/{total}" if total else str(number)

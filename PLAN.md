@@ -66,7 +66,7 @@ Important:
 Minor:
 4. **Cover lookup on case-sensitive volumes** (`artwork.py`). Only the last entry per lowercased name is kept, so a `COVER.JPG` directory can hide a `cover.jpg` file. An `OSError` there also isn't wrapped in `ArtworkError`, giving a traceback instead of a clean error.
 5. ~~**Crash when run from a source checkout** (`cli.py`). `version(PROG)` runs whenever the parser is built, so running without installing raises `PackageNotFoundError`.~~ Fixed: falls back to `unknown`.
-6. **Other taggers' comments stay in MP3s** (`writer.py`). Only the COMM frame with lang `eng` and an empty description is replaced; empty-description comments in other languages (`XXX`, `\x00\x00\x00`) remain and players may still show them.
+6. ~~**Other taggers' comments stay in MP3s** (`writer.py`). Only the COMM frame with lang `eng` and an empty description was replaced; empty-description comments in other languages (`XXX`, `\x00\x00\x00`) remained and players might still show them.~~ Fixed: every empty-description comment is replaced; named ones such as iTunNORM are kept.
 7. ~~**Years followed by punctuation aren't found** (`year.py`). `Song, 1977.` or `Song 1977!` returned no year.~~ Fixed: trailing `.`, `!` and `?` are allowed after the year or date.
 
 ## Decisions
